@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Understudy</title>
+<meta name="claude:search" content="The Understudy, a first-person survival horror game for VR headsets, desktop and phone. You sneak through an abandoned puppet works, solve crank, valve and bell puzzles, and hide in wardrobes from a porcelain-faced marionette that copies your movements. Dark, lantern-lit 3D stealth game with jumpscares; also a WebXR animatronic-style horror game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Gloock&display=swap">
+<style>
+:root{color-scheme:dark;--bone:#eee4c8;--ox:#7a1812;--hot:#d8402c;--ink:#030606}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--ink);color:var(--bone);font:500 18px/1.4 "Barlow Condensed","Arial Narrow",sans-serif;overflow:hidden;height:100dvh;-webkit-user-select:none;user-select:none}
+#view,#view canvas{position:fixed;inset:0;display:block;touch-action:none}
+h1,h2{font:400 1em/1.05 Gloock,Georgia,serif;margin:0}
+button{font:600 20px/1 "Barlow Condensed","Arial Narrow",sans-serif;color:var(--bone);background:var(--ox);border:0;min-height:52px;padding:14px 26px;cursor:pointer}
+button:hover:not(:disabled){background:#97221a}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--bone);outline-offset:3px}
+button.alt{background:rgba(238,228,200,.14)}button.alt:hover:not(:disabled){background:rgba(238,228,200,.25)}button:disabled{background:rgba(238,228,200,.09);color:rgba(238,228,200,.62);cursor:default}
+#load,#menu,#card,#pause{position:fixed;inset:0;z-index:5}
+#load{display:grid;place-items:center;font-size:22px}
+#menu{overflow:auto;background:linear-gradient(90deg,rgba(3,6,6,.92),rgba(3,6,6,.6) 45%,transparent 68%);padding:clamp(20px,5vh,56px) clamp(18px,5vw,72px);display:flex;flex-direction:column;justify-content:center}
+#menu>div{width:min(100%,440px);margin-block:auto}
+#menu h1{font-size:clamp(46px,8.5vw,84px);line-height:.95}
+#menu p{margin:14px 0 0;max-width:42ch}
+.go{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+.small{font-size:16px;color:rgba(238,228,200,.8)}
+details{margin-top:16px;border-top:1px solid rgba(238,228,200,.25)}summary{cursor:pointer;padding:12px 0;font-weight:600}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0 0 12px;font-size:16px}dt{font-weight:700}dd{margin:0}
+label{display:flex;gap:10px;align-items:center;min-height:36px;font-size:17px}input{width:20px;height:20px;accent-color:var(--hot);margin:0}
+#card,#pause{display:grid;place-items:center;background:rgba(3,6,6,.72);padding:18px}
+#card>div,#pause>div{background:var(--ox);padding:36px 34px;width:min(100%,460px);text-align:center;outline:2px solid var(--bone);outline-offset:-12px}
+#card h2,#pause h2{font-size:42px}#card p,#pause p{white-space:pre-line;margin:16px 0 24px;font-size:20px}#card button,#pause button{background:var(--bone);color:#3b0b08}#card button:hover,#pause button:hover{background:#fff}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:2;text-shadow:0 1px 4px #000}
+#top{position:absolute;left:18px;top:16px;display:flex;gap:12px;align-items:center;font-weight:600;font-size:20px;max-width:calc(100vw - 36px)}
+#arrow{flex:none;width:0;height:0;border:8px solid transparent;border-bottom:19px solid var(--hot);border-top:0}
+#dot{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(238,228,200,.45)}#dot.on{background:var(--hot);transform:scale(1.9)}
+#hint{position:absolute;left:0;right:0;top:calc(50% + 24px);text-align:center;font-weight:600;font-size:20px}
+#sub{position:absolute;left:50%;bottom:15%;transform:translateX(-50%);width:min(92vw,620px);text-align:center;font-size:24px;font-weight:600;opacity:0;transition:opacity .4s}#sub.on{opacity:1}
+#bar{position:absolute;left:18px;bottom:18px;width:150px;font-size:15px}#bar i{display:block;height:8px;background:rgba(238,228,200,.2);margin-top:4px}#charge{height:8px;background:var(--hot)}#charge.ready{background:#ffb45a}
+#pad{display:none}.touch #pad{display:grid;position:absolute;right:12px;bottom:14px;grid-template-columns:repeat(2,76px);gap:8px;pointer-events:auto}#pad button{min-height:64px;padding:4px;font-size:17px;background:rgba(122,24,18,.62);touch-action:none}
+.touch #bar{bottom:auto;top:56px}#stick{display:none;position:absolute;width:104px;height:104px;margin:-52px;border:2px solid rgba(238,228,200,.35);border-radius:50%}#stick b{position:absolute;left:32px;top:32px;width:36px;height:36px;border-radius:50%;background:rgba(238,228,200,.45)}
+@media(max-width:640px) and (orientation:portrait){#menu{background:linear-gradient(0deg,rgba(3,6,6,.97) 40%,rgba(3,6,6,.55) 66%,transparent);justify-content:flex-end}#menu>div{margin-bottom:0;margin-top:34vh}#sub{bottom:32%;font-size:21px}}
+@media(max-height:500px){.touch #sub{width:min(48vw,480px);font-size:19px;bottom:8%}}
+@media(prefers-reduced-motion:reduce){#sub{transition:none}}
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="load">Lighting the basement…</div>
+<main id="menu" hidden><div>
+  <h1>The Understudy</h1>
+  <p>Vesper Puppet Works, sub-basement. The lift will not move without three voice cylinders. Something down here learns by watching you.</p>
+  <div class="go"><button id="vr" disabled>Checking for VR</button><button id="play" class="alt">Play on this screen</button></div>
+  <p class="small" id="vrNote"></p>
+  <p class="small">Sudden loud scares and flickering light. Wear headphones.</p>
+  <details><summary>Controls</summary><dl>
+    <dt>VR</dt><dd>Left stick moves (click to run), right stick turns. Grip grabs and hides. Right trigger flashes. Hold left trigger and shake to wind. A crouches, B resets height.</dd>
+    <dt>Keyboard</dt><dd>WASD, Shift to run, C to crouch, E to use, R to wind, click or F to flash.</dd>
+    <dt>Phone</dt><dd>Left thumb moves, right thumb looks.</dd></dl></details>
+  <details><summary>Comfort</summary>
+    <label><input type="checkbox" id="o-vignette">Narrow the view while moving (VR)</label>
+    <label><input type="checkbox" id="o-smooth">Smooth turning instead of snap (VR)</label>
+    <label><input type="checkbox" id="o-left">Lantern in the left hand (VR)</label>
+    <label><input type="checkbox" id="o-calm">Reduce flicker and flashes</label></details>
+</div></main>
+<div id="hud" hidden>
+  <div id="top"><span id="arrow"></span><span id="goal"></span></div><div id="dot"></div><div id="hint"></div><div id="sub" role="status"></div>
+  <div id="bar">Lantern<i><div id="charge"></div></i></div><div id="stick"><b></b></div>
+  <div id="pad"><button id="bUse">Use</button><button id="bFlash">Flash</button><button id="bWind">Wind</button><button id="bDuck">Crouch</button></div>
+</div>
+<div id="card" hidden><div><h2 id="cardT"></h2><p id="cardB"></p><button id="cardGo"></button></div></div>
+<div id="pause" hidden><div><h2>Paused</h2><p>It is still down there.</p><button id="resume">Keep going</button></div></div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
