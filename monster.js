@@ -5,7 +5,7 @@ import { Builder, T, dynMat, U } from './gfx.js';
 import { cc, CS, COLS, ROWS } from './world.js';
 
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
-const _a = V(), _b = V(), _c = V(), _d = V(), _q = Q(), _q2 = Q(), DOWN = V(0, -1, 0);
+const _a = V(), _b = V(), _c = V(), _d = V(), _q = Q(), _q2 = Q(), _po = V(), DOWN = V(0, -1, 0);
 const L = { hip: 1.28, th: .62, sh: .64, ua: .66, fa: .68 };
 const N = { hips: 0, chest: 1, neck: 2, head: 3, jaw: 4, uaL: 5, faL: 6, haL: 7, uaR: 8, faR: 9, haR: 10, thL: 11, shL: 12, thR: 13, shR: 14, clA: 15, clB: 16, jawR: 17, lung: 18 };
 // parent, rest position in the parent's space
@@ -45,7 +45,7 @@ export class Monster {
     const strip = (n, x, y, z, w0, w1, l, ry, rz, t) => { b.bone = n; b.geo(new THREE.CylinderGeometry(w0, w1, l, 5, 2), Builder.M(...at(n, x, y - l / 2, z), 0, ry, rz, 1, 1, .16), T.cloth, t, 0, { shade: (_x, yy) => .55 + .45 * Math.min(1, Math.max(0, (yy - .9) * 1.2)) }); };
     for (let i = 0; i < 19; i++) { const a = -2.75 + i * .305, x = Math.sin(a) * .27, z = -Math.cos(a) * .13 - .02, k = (i * 7) % 5; strip(N.chest, x, .53, z, .05 + k * .005, .012 + (k % 3) * .02, .16 + k * .075 + (Math.abs(a) < 1.5 ? .22 : 0), a, -x * .55 + (k - 2) * .05, k % 2 ? cloth : [.07, .014, .018]); }
     for (let i = 0; i < 9; i++) { const x = -.28 + i * .07, k = (i * 3) % 5; strip(N.clA, x, .05, (i % 2) * .025, .058, .05, .7, 0, (k - 2) * .02, i % 2 ? cloth : [.07, .014, .018]); strip(N.clB, x, .06, (i % 2) * .025, .052, .008, .28 + k * .13, 0, (k - 2) * .04, i % 2 ? [.09, .016, .02] : [.05, .012, .015]); }
-    const g = b.build({ skin: true }); this.mat = dynMat(); this.mesh = new THREE.SkinnedMesh(g, this.mat); this.mesh.add(bones[0]); this.mesh.updateMatrixWorld(true); this.mesh.bind(new THREE.Skeleton(bones)); this.mesh.frustumCulled = false; this.mesh.layers.enable(2); this.bones = bones; scene.add(this.mesh); this.tris = g.index.count / 3;
+    const g = b.build({ skin: true }); this.mat = dynMat(); this.mesh = new THREE.SkinnedMesh(g, this.mat); this.mesh.add(bones[0]); this.mesh.updateMatrixWorld(true); this.mesh.bind(new THREE.Skeleton(bones)); this.mesh.frustumCulled = false; this.mesh.layers.enable(6); this.bones = bones; scene.add(this.mesh); this.tris = g.index.count / 3;
     // charcoal face it draws on itself, one more feature for every cylinder you take
     const c = this.faceC = document.createElement('canvas'); c.width = c.height = 256; this.faceT = new THREE.CanvasTexture(c); this.faceT.colorSpace = THREE.SRGBColorSpace; const fg = new THREE.SphereGeometry(1, 16, 14, Math.PI * .18, Math.PI * .64, Math.PI * .1, Math.PI * .6); { const p = fg.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.max(p.getY(i), -.53)); }
     this.face = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ map: this.faceT, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); this.face.scale.set(.1505, .2655, .1655); this.face.position.set(0, .151, .003); bones[N.head].add(this.face); this.drawFace(0);
@@ -66,13 +66,13 @@ export class Monster {
     const ax = _b.crossVectors(_a, pole); if (ax.lengthSq() < 1e-5) ax.set(1, 0, 0); ax.normalize(); const A = Math.acos(THREE.MathUtils.clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)), B = Math.acos(THREE.MathUtils.clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1));
     _q2.setFromAxisAngle(ax, A); up.quaternion.copy(_q2).multiply(_q); _c.copy(ax).applyQuaternion(_q2.copy(up.quaternion).invert()); lo.quaternion.setFromAxisAngle(_c, -(Math.PI - B));
   }
-  pose(dt, echo) { // stepped like stop-motion: cheaper, and wrong in the right way
-    this.poseClock += dt; const rate = this.state === 'hunt' || this.state === 'catch' ? 1 / 30 : 1 / 13; if (this.poseClock < rate) return; const st = Math.min(.12, this.poseClock); this.poseClock = 0;
+  pose(dt, echo) {
+    const st = Math.min(.1, dt);
     const b = this.bones, now = performance.now() / 1000, k = 1 - Math.exp(-st * 9), man = this.state === 'pose', hang = this.state === 'hang', run = Math.min(1, this.spd / 2.6), mv = Math.min(1, this.spd / .8);
     const wantC = man ? .52 : this.state === 'hunt' ? .16 : .05, wantH = man ? .05 : this.state === 'hunt' ? .5 : this.state === 'check' ? .42 : this.state === 'mimic' ? .02 : .2; this.crouch += (wantC - this.crouch) * k; this.hunch += (wantH - this.hunch) * k;
     const hipY = L.hip - .04 - this.crouch * .62 - Math.abs(Math.sin(this.phase)) * .03 * mv; b[0].position.set(0, hang ? L.hip + .24 : hipY, 0); b[0].rotation.set(0, Math.sin(this.phase) * .12 * mv, Math.cos(this.phase) * .05 * mv);
     b[N.chest].rotation.set(this.hunch + (hang ? .1 : 0), -Math.sin(this.phase) * .16 * mv, hang ? .12 : 0);
-    for (const [s, n0, n1, off] of [[1, N.thL, N.shL, 0], [-1, N.thR, N.shR, Math.PI]]) { const p = this.phase + off; if (hang) { _d.set(s * .1, -1.2, .02 + .02 * Math.sin(now + off)); } else _d.set(s * (.1 + (man ? .03 : 0)), -hipY + .05 + Math.max(0, Math.cos(p)) * (.12 + .1 * run) * mv, Math.sin(p) * (.24 + .3 * run) * mv + .02); this.ik(b[n0], b[n1], _d, L.th, L.sh, _c.clone().set(s * .2, 0, 1)); }
+    for (const [s, n0, n1, off] of [[1, N.thL, N.shL, 0], [-1, N.thR, N.shR, Math.PI]]) { const p = this.phase + off; if (hang) { _d.set(s * .1, -1.2, .02 + .02 * Math.sin(now + off)); } else _d.set(s * (.1 + (man ? .03 : 0)), -hipY + .05 + Math.max(0, Math.cos(p)) * (.12 + .1 * run) * mv, Math.sin(p) * (.24 + .3 * run) * mv + .02); this.ik(b[n0], b[n1], _d, L.th, L.sh, _po.set(s * .2, 0, 1)); }
     b[0].updateMatrixWorld(true);
     // arms
     const inv = this._inv ||= new THREE.Matrix4(); inv.copy(b[N.chest].matrixWorld).invert();
@@ -82,12 +82,12 @@ export class Monster {
       if (this.state === 'stun') _d.set(s * .09, .68 + .03 * Math.sin(now * 23), .3);
       if (this.state === 'mimic' && echo) { const e = s > 0 ? echo.r : echo.l; _d.set(e.x * 1.5, .3 + (e.y - 1.35) * 1.45, .06 + Math.max(.02, -e.z) * 1.5); } // a mirror: its left hand follows your right
       if (this.reach > .01) { _a.copy(this.look).applyMatrix4(inv); _a.x += s * .15; _a.y -= .03; _d.lerp(_a, this.reach); }
-      const T0 = s > 0 ? (this.tl ||= _d.clone()) : (this.tr ||= _d.clone()); T0.lerp(_d, Math.min(1, k * 1.4)); this.ik(b[u], b[f], T0, L.ua, L.fa, _c.clone().set(s * .9, -.3, -.7)); b[h].rotation.set(-.15 - this.reach * .5, 0, s * (.1 + .16 * Math.sin(now * 2 + s)));
+      const T0 = s > 0 ? (this.tl ||= _d.clone()) : (this.tr ||= _d.clone()); T0.lerp(_d, Math.min(1, k * 1.4)); this.ik(b[u], b[f], T0, L.ua, L.fa, _po.set(s * .9, -.3, -.7)); b[h].rotation.set(-.15 - this.reach * .5, 0, s * (.1 + .16 * Math.sin(now * 2 + s)));
     }
     // head
     let hy = 0, hp = .1, hr = this.roll; if (this.lookOn) { _a.copy(this.look).applyMatrix4(inv); hy = THREE.MathUtils.clamp(Math.atan2(_a.x, _a.z), -1.5, 1.5); hp = THREE.MathUtils.clamp(-Math.atan2(_a.y - .85, Math.hypot(_a.x, _a.z)), -.9, .9); }
     if (this.state === 'mimic' && echo) { hr = echo.roll; hp -= echo.pitch; hy -= echo.yaw; } if (hang) { hp = .7; hr = .35; } if (man) { hy = this.lookOn ? hy : 0; hp = 0; hr = 0; } if (this.state === 'stun') { hr = Math.sin(now * 31) * .5; hp = -.5; hy = Math.sin(now * 23) * .7; }
-    if (Math.random() < .03 && this.state !== 'pose') this.roll = (Math.random() - .5) * .9; const H = b[N.head]; H.rotation.order = 'YXZ'; const hk = this.state === 'mimic' ? 1 : Math.min(1, k * 1.3); H.rotation.x += (hp - H.rotation.x) * hk; H.rotation.y += (hy - H.rotation.y) * hk; H.rotation.z += (hr - H.rotation.z) * hk;
+    if (Math.random() < st * .45 && this.state !== 'pose') this.roll = (Math.random() - .5) * .9; const H = b[N.head]; H.rotation.order = 'YXZ'; const hk = this.state === 'mimic' ? 1 : Math.min(1, k * 1.3); H.rotation.x += (hp - H.rotation.x) * hk; H.rotation.y += (hy - H.rotation.y) * hk; H.rotation.z += (hr - H.rotation.z) * hk;
     for (const [n, s] of [[N.jaw, 1], [N.jawR, -1]]) { b[n].position.set(s * this.jaw * .035, RIG[n][2] - this.jaw * (.12 + s * .015), .03); b[n].rotation.set(this.jaw * .3, s * this.jaw * .35, s * this.jaw * .5); } const br = Math.sin(now * 3) * .5 + .5; b[N.lung].scale.set(1 + br * .12, .82 + br * .42, 1 + br * .12); b[N.clA].rotation.x = .1 + run * .5 + .05 * Math.sin(now * 2); b[N.clB].rotation.x = run * .5 + .08 * Math.sin(now * 2 - 1);
     // strings go straight up into the dark
     this.mesh.updateMatrixWorld(true); const top = hang ? 3.05 : this.pos.y + 5.3, m = this._m ||= new THREE.Matrix4(); [N.head, N.haL, N.haR, N.faL, N.faR].forEach((n, i) => { _a.setFromMatrixPosition(b[n].matrixWorld); if (i === 0) _a.y += .3; const h = Math.max(.05, top - _a.y); m.makeScale(1, h, 1).setPosition(_a.x, _a.y + h / 2, _a.z); this.strings.setMatrixAt(i, m); }); this.strings.instanceMatrix.needsUpdate = true;
@@ -110,7 +110,7 @@ export class Monster {
   turn(x, z, dt, r = 6) { let a = Math.atan2(x - this.pos.x, z - this.pos.z) - this.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); this.yaw += a * Math.min(1, dt * r); return Math.abs(a); }
   follow(dt, v) { // returns true on arrival
     if (!this.path) { this.spd = 0; return true; } let tx, tz; if (this.pi < this.path.length) { const k = this.path[this.pi], p = cc(k % COLS, (k / COLS) | 0); tx = p.x; tz = p.z; } else { this.spd = 0; return true; }
-    return this.stepTo(tx, tz, dt, v) && ++this.pi >= this.path.length ? (this.spd = 0, true) : false;
+    if (this.stepTo(tx, tz, dt, v)) return ++this.pi >= this.path.length ? (this.spd = 0, true) : false; if (this.pi < this.path.length - 1 && Math.hypot(tx - this.pos.x, tz - this.pos.z) < .75) this.pi++; return false; // round the corners off
   }
   stepTo(tx, tz, dt, v) {
     const dx = tx - this.pos.x, dz = tz - this.pos.z, d = Math.hypot(dx, dz), a = this.turn(tx, tz, dt, 7); v *= a > 1 ? .35 : 1; this.spd += (v - this.spd) * Math.min(1, dt * 5); const s = Math.min(d, this.spd * dt); if (d > .001) { this.pos.x += dx / d * s; this.pos.z += dz / d * s; }
@@ -148,7 +148,13 @@ export class Monster {
     this.sync(); if (!this.culled) { this.pose(dt, echo); this.light(dt); }
     const near = this.state === 'hang' || this.state === 'off' || this.state === 'stage' ? 0 : Math.max(0, 1 - d / 13); this.fear = Math.max(near, this.state === 'hunt' ? 1 : 0);
   }
-  light(dt) { this.tick = (this.tick || 0) + dt; if (this.tick < .1) return; this.tick = 0; const a = this.mat.amb; this.w.ambient(this.pos.x, 1.4, this.pos.z, a); this.mat.rim.copy(a).multiplyScalar(this.state === 'stage' ? 2.4 : 1.6); if (this.who !== undefined) a.multiplyScalar(this.state === 'stage' ? .3 : .75); if (this.strings) { const k = Math.min(1, .25 + a.g * 4 + U.uLI.value * .5); this.strings.material.color.setRGB(.05 * k, .046 * k, .04 * k); } }
+  light(dt) {
+    this.tick = (this.tick || 0) + dt; if (this.tick < .08) return; this.tick = 0; const m = this.mat, fl = U.uFl.value[11], sp = U.uFl.value[9];
+    if (this.state === 'mimic' && sp > .05) { m.amb.setRGB(.012 * sp, .014 * sp, .015 * sp); m.key.setRGB(.95 * sp, 1.05 * sp, 1.1 * sp); m.keyD.set(-.3, .95, 0); m.rim.setRGB(.5 * sp, .55 * sp, .6 * sp); }
+    else if (this.pos.x > 25 && this.pos.z < 12 && fl > .02 && ['stage', 'mimic'].includes(this.state)) { m.amb.setRGB(.02 * fl, .007 * fl, .013 * fl); m.key.setRGB(.34 * fl, .19 * fl, .1 * fl); m.keyD.set(-.68, -.62, .1).normalize(); m.rim.setRGB(1.9 * fl, .5 * fl, 1.15 * fl); } // footlights from below, pink from behind
+    else { this.w.ambient(this.pos.x, 1.5, this.pos.z, m.amb, m.key, m.keyD); m.rim.copy(m.key).multiplyScalar(.25); }
+    if (this.strings) { const k = Math.min(1, .2 + m.key.g + U.uLI.value * .3); this.strings.material.color.setRGB(.05 * k, .046 * k, .04 * k); }
+  }
   pickHide(P) { let b = null, bd = 13; for (const h of this.w.hides) { const d = this.w.dist(this.last.x, this.last.z, h.out.x, h.out.z) - (P.hidden === h ? (4 + this.level * 1.2) * (this.k.nosy || 1) : 0); if (d < bd) { bd = d; b = h; } } return b; }
 }
 
