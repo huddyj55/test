@@ -23,7 +23,11 @@ const tile = (fx, fy, s, o) => { const d = new Float32Array(TS * TS); let i = 0;
    Each one is painted the way the real thing ages: paint chips low down, water runs downwards,
    boards wear in the middle, dirt sits in the joints. No all-over blotches. */
 export const T = { plaster: 0, planks: 1, concrete: 2, tile: 3, metal: 4, cloth: 5, porcelain: 6, brick: 7, paper: 8, plain: 9, rust: 10, lathe: 11, linen: 12, hide: 13, paint: 14 };
+function strokes(n, len, wid, ang, seed, bristle = 1) { // overlapping dabs of paint that tile
+  const d = new Float32Array(TS * TS).fill(.5), r = rng(seed), M = TS - 1; for (let i = 0; i < n; i++) { const x = r() * TS, y = r() * TS, a = ang + (r() - .5) * 1.5, L = len * (.5 + r()), W = wid * (.5 + r()), t = r(), c = Math.cos(a), s = Math.sin(a), bend = (r() - .5) * .02, ph = r() * 9; for (let u = -L; u <= L; u++) { const e = 1 - Math.pow(Math.abs(u) / L, 4), w = W * (.35 + .65 * Math.sqrt(e)), q = bend * u * u * .25; for (let v = -w; v <= w; v++) { const b = Math.sin(v * 1.9 + ph) * .5 + .5, dry = bristle && u > L * .35 && b > .62 + .3 * (1 - (u - L * .35) / (L * .65)); if (dry) continue; const px = (x + c * u - s * (v + q)) & M, py = (y + s * u + c * (v + q)) & M, k = py * TS + px, edge = Math.abs(v) > w - 1.2 ? -.12 : 0; d[k] += (t * .86 + (bristle ? b * .14 + edge : .07) - d[k]) * (bristle ? .82 : .4 * (1 - Math.abs(v) / (w + 1))); } } } return d;
+}
 export function makeTextureArray() {
+  const dab = strokes(1500, 46, 9, 1.45, 77), wash = strokes(420, 90, 34, .3, 99, 0);
   const S = TS, M = S - 1, big = tile(3, 3, 1, 5), mid = tile(9, 9, 11, 4), fine = tile(64, 64, 21, 3), run = tile(40, 2, 31, 3), grain = tile(5, 90, 41, 3), pile = tile(90, 34, 51, 2), g = (t, x, y) => t[((y & M) * S) + (x & M)], st = (a, b, v) => smooth(clamp01((v - a) / (b - a)));
   const wood = (x, y, id) => .5 + .5 * (g(grain, y * 2 + id * 97, x * 2 + id * 53) - .5) * 1.5 + .16 * Math.sin((x + 26 * g(big, x + id * 71, (y >> 1) + id * 31)) * .55); // grain runs along v
   const P = [
@@ -40,9 +44,9 @@ export function makeTextureArray() {
     (x, y) => { const m = g(mid, x, y), f = g(fine, x, y), w = g(run, x, y), r = st(.54, .8, w * .6 + m * .3 + f * .2), k = .3 + .06 * (m - .5) + .1 * (f - .5); return [k + .07 * r, k * (1 - .16 * r), k * (.97 - .36 * r), .4 + .3 * f]; },
     (x, y) => { const k = .55 + .4 * (wood(x * 2, y, 3) - .5); return [k, k * .85, k * .68, .5 + .2 * k]; },
     (x, y) => { const a = (x >> 1) & 1, b = (y >> 1) & 1, k = .66 + .07 * (a ^ b) + .1 * (g(fine, x, y) - .5) - .12 * st(.6, .8, g(big, x, y)); return [k, k * .95, k * .84, (a ^ b) * .5 + .3]; },
-    (x, y) => { const p = g(pile, x + 30 * g(mid, x, y), y), f = g(fine, x, y), mt = st(.52, .74, g(mid, x + 200, y + 90)), k = .8 + .3 * (p - .5) + .12 * (f - .5) - .1 * mt; return [k, k * (1 - .02 * mt), k * (1 - .05 * mt), .35 + .5 * p]; }, // short worn plush, matted where it was handled
+    (x, y) => { const p = g(dab, x, y), f = g(fine, x, y), m = g(big, x, y), cool = (p - .5) * .16, k = .56 + .4 * (p - .45) + .1 * (f - .5) - .14 * st(.55, .75, m); return [k * (1 - cool * .5), k * (.985), k * (.97 + cool), p]; }, // matted fur, laid on in brush strokes
     (x, y) => { const f = g(fine, x, y), m = g(big, x + 60, y + 200), chip = st(.7, .712, m + .09 * (f - .5) + .1 * (1 - y / S) * 0), k = .74 + .05 * (g(mid, x, y) - .5) + .03 * (f - .5) - .07 * st(.6, .85, g(run, x, y)); return chip > .5 ? [.42 + .15 * f, .39 + .14 * f, .34 + .12 * f, .2] : [k, k, k, .6]; }];
-  const L = P.length, d = new Uint8Array(S * S * 4 * L); let o = 0; for (let l = 0; l < L; l++) { const f = P[l]; for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const c = f(x, y); d[o++] = clamp01(c[0]) * 255; d[o++] = clamp01(c[1]) * 255; d[o++] = clamp01(c[2]) * 255; d[o++] = clamp01(c[3]) * 255; } }
+  const L = P.length, d = new Uint8Array(S * S * 4 * L); let o = 0; for (let l = 0; l < L; l++) { const f = P[l]; for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const c = f(x, y), w = l === 13 ? 1 :   .87 + .26 * wash[y * S + x], q = l === 13 ? c[3] : c[3] * .92 + .08 * wash[y * S + x]; d[o++] = clamp01(c[0] * w) * 255; d[o++] = clamp01(c[1] * w) * 255; d[o++] = clamp01(c[2] * w) * 255; d[o++] = clamp01(q) * 255; } }
   const t = new THREE.DataArrayTexture(d, S, S, L);
   t.format = THREE.RGBAFormat; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
@@ -79,7 +83,7 @@ varying vec3 vW; varying vec3 vN; varying vec2 vUv; varying vec3 vT; varying vec
 void main(){
   vec3 objectNormal = normal; vec3 transformed = position;
   #ifdef TRI
-  vR = position*2.3; vRn = normal;
+  vR = position*1.7; vRn = normal;
   #endif
   #ifdef USE_SKINNING
   #include <skinbase_vertex>
@@ -138,7 +142,7 @@ void main(){
     vec3 g=sign(det)*(dFdx(t.a)*r1+dFdy(t.a)*r2)*.016*(1.-vd/8.);
     
     #ifdef TRI
-    g*=.55;
+    g*=.35;
     #endif
     N=normalize(abs(det)*N-g+1e-9*N);
   }
@@ -151,8 +155,13 @@ void main(){
   float nl = max(dot(N,L),0.);
   float spill = uLI*.05*max(0.,1.-d*.45)*(.5+.5*nl);
   float sp = pow(max(dot(N,normalize(L+V)),0.),36.)*vG*(.35+t.a);
+  #ifdef TRI
+  float ds = t.a-.5; nl = clamp(nl+ds*.55*smoothstep(0.,.25,nl)*(1.-nl*.5),0.,1.); vec3 VB = vB*(1.+ds*1.1); // light breaks up along the brush strokes
+  #else
+  vec3 VB = vB*(.88+.24*t.a);
+  #endif
   vec3 A = t.rgb*vT;
-  vec3 col = A*(vB + uLC*(att*cone*nl*sh+spill) + uFlash*nl*.8/(1.+.05*d*d)) + uLC*sp*att*cone*sh;
+  vec3 col = A*(VB + uLC*(att*cone*nl*sh+spill) + uFlash*nl*.8/(1.+.05*d*d)) + uLC*sp*att*cone*sh;
   #ifdef ATLAS
   col += vE*t.rgb;
   #else
@@ -184,10 +193,10 @@ function chamfer(w, h, d, c) { // a box with its 12 edges and 8 corners shaved o
 }
 const _v = new THREE.Vector3(), _n = new THREE.Vector3(), _m3 = new THREE.Matrix3();
 export class Builder {
-  constructor() { this.p = []; this.n = []; this.u = []; this.t = []; this.m = []; this.g = []; this.b = []; this.b2 = []; this.w1 = []; this.i = []; this.bone = 0; this.bone2 = 0; this.w = 1; this.grp = 0; this.ox = this.oy = this.oz = 0; }
+  constructor() { this.p = []; this.n = []; this.u = []; this.t = []; this.m = []; this.g = []; this.b = []; this.b2 = []; this.w1 = []; this.i = []; this.bone = 0; this.bone2 = 0; this.w = 1; this.grp = 0; this.ox = this.oy = this.oz = 0; this.tx = this.tz = 0; }
   get count() { return this.p.length / 3; }
   vert(x, y, z, nx, ny, nz, u, v, tint, layer, gloss) {
-    this.p.push(x, y, z); this.n.push(nx, ny, nz); this.u.push(u, v); this.t.push(tint[0], tint[1], tint[2]); this.m.push(layer, gloss); this.g.push(this.grp); this.b.push(this.bone); this.b2.push(this.bone2); this.w1.push(this.w);
+    this.p.push(x + this.tx, y, z + this.tz); this.n.push(nx, ny, nz); this.u.push(u, v); this.t.push(tint[0], tint[1], tint[2]); this.m.push(layer, gloss); this.g.push(this.grp); this.b.push(this.bone); this.b2.push(this.bone2); this.w1.push(this.w);
   }
   // flat patch o + u*[0..1] + v*[0..1]; normal = u x v
   grid(o, u, v, nu, nv, layer, tint, gloss = 0, { uv = null, shade = null, scale = .5 } = {}) {

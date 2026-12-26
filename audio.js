@@ -63,6 +63,7 @@ export class Sfx {
     B.drone = loopify(buf(x, 12, c => { const l = lp(120), w = bp(330, 5), d = c ? .3 : 0; return t => .24 * S(P * (41.2 + d) * t) + .2 * S(P * (43.65 - d) * t) + .1 * S(P * 61.7 * t + S(t * .5)) + l(nz()) * .85 + w(nz()) * .16 * (.5 + .5 * S(t * .52 + d * 9)); }, 2), 2); yield;
     B.tense = loopify(buf(x, 8, c => { const l = lp(2300); const f = [466.2, 493.9, 523.3, 698.5].map(q => q * (c ? 1.004 : .998)), p = f.map(R); return t => { let a = 0; for (let i = 0; i < 4; i++) { p[i] += (f[i] + 3 * S(t * (5.1 + i))) / SR; a += (p[i] % 1) * 2 - 1; } return l(a) * .1 * (.72 + .28 * S(t * 17 + c)); }; }, 2), 1); yield;
     B.breath = loopify(buf(x, 4.2, () => { const a = bp(420, 2), b = bp(1100, 3), l = lp(90); return t => { const u = (t % 2.1) / 2.1, i = u < .42 ? S(Math.PI * u / .42) : u > .5 ? S(Math.PI * (u - .5) / .5) * .8 : 0; b.set(u < .42 ? 1500 : 800); const n = nz(); return (a(n) * 1.5 + b(n) * .8 + l(n) * .6) * i; }; }), .1); yield;
+    B.pant = loopify(buf(x, 3.6, () => { const a = bp(1500, 1.6), b = bp(720, 2); return t => { const u = (t % .9) / .9, i = u < .4 ? S(Math.PI * u / .4) : u > .47 && u < .95 ? S(Math.PI * (u - .47) / .48) * .7 : 0, n = nz(); a.set(u < .4 ? 1900 : 1250); return (a(n) * .9 + b(n) * .5) * i; }; }), .1); yield;
     B.motor = loopify(buf(x, 3, () => { const l = lp(260); return t => l(((t * 36) % 1) * 2 - 1) * .55 + l(nz()) * .8; }), .3); yield;
   }
   // pos null = in your head; near = plain stereo pan is good enough, so skip HRTF

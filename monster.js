@@ -17,7 +17,7 @@ export class Monster {
     this.build(scene); this.events = {};
   }
   build(scene) {
-    this.k = { sight: 13, hear: 1, speed: 1, step: 'knock', cry: 1 }; const bonesRef = [], b = new Builder(), rest = [], bones = RIG.map(([p, x, y, z], i) => { const o = new THREE.Bone(); o.position.set(x, y, z); if (p >= 0) { bonesRef[p].add(o); rest[i] = rest[p].clone().add(o.position); } else rest[i] = o.position.clone(); bonesRef[i] = o; return o; });
+    this.k = { peer: 1.05, sight: 13, hear: 1, speed: 1, step: 'knock', cry: 1 }; const bonesRef = [], b = new Builder(), rest = [], bones = RIG.map(([p, x, y, z], i) => { const o = new THREE.Bone(); o.position.set(x, y, z); if (p >= 0) { bonesRef[p].add(o); rest[i] = rest[p].clone().add(o.position); } else rest[i] = o.position.clone(); bonesRef[i] = o; return o; });
     const at = (n, x, y, z) => { b.bone = n; const r = rest[n]; return [r.x + x, r.y + y, r.z + z]; }, wood = [.25, .24, .26], bone = [.93, .89, .79], spindle = [.36, .4, .43], brass = [.62, .46, .24], cloth = [.115, .018, .024], dark = [.008, .006, .006];
     const cyl = (n, x, y, z, r0, r1, h, s, ...o) => b.cyl(...at(n, x, y, z), r0, r1, h, s, ...o), ball = (n, x, y, z, r, ...o) => b.ball(...at(n, x, y, z), r, ...o), box = (n, x, y, z, w, h, d, ...o) => b.box(...at(n, x, y, z), w, h, d, ...o);
     // pelvis and dress-form torso
@@ -96,8 +96,8 @@ export class Monster {
   sync() { this.mesh.position.copy(this.pos); this.mesh.rotation.y = this.yaw; }
   show(v) { this.shown = v; this.cull(false); }
   cull(c) { this.culled = c; const v = this.shown !== false && !c; this.mesh.visible = v; if (this.strings) this.strings.visible = v; }
-  get inert() { return ['hang', 'stage', 'mimic', 'stun', 'catch', 'off'].includes(this.state); }
-  get roaming() { return !['hang', 'stage', 'mimic', 'catch', 'off'].includes(this.state); }
+  get inert() { return ['hang', 'stage', 'mimic', 'stun', 'catch', 'off', 'glimpse'].includes(this.state); }
+  get roaming() { return !['hang', 'stage', 'mimic', 'catch', 'off', 'glimpse'].includes(this.state); }
   head(out) { return out.setFromMatrixPosition(this.bones[N.head].matrixWorld); }
   /* ---------- thinking ---------- */
   set(s, t = 0) { if (this.state === s && s === 'hunt') return; if (s === 'patrol') this.certain = this.checked = false; const was = this.state; this.state = s; this.t = t; this.path = null; this.repath = 0; this.reach = 0; this.lookOn = 0; this.jaw = s === 'hunt' ? .45 : 0; this.events.state?.(s, was); }
@@ -118,7 +118,7 @@ export class Monster {
     return d < .28;
   }
   patrolPoint(P) { // stays loosely near the player; keeps away after a chase
-    const w = this.w; let best = null, bs = -1e9; for (let i = 0; i < 14; i++) { const c = 1 + Math.random() * 21 | 0, r = 1 + Math.random() * (ROWS - 2) | 0; if (!w.walk(c, r)) continue; const p = cc(c, r), d = Math.hypot(p.x - P.x, p.z - P.z), want = this.rest > 0 ? 26 : 13 - this.level * 2.2; const s = -Math.abs(d - want) + Math.random() * 6 - (this.rest > 0 && d < 12 ? 30 : 0); if (s > bs && w.path(this.pos.x, this.pos.z, p.x, p.z)) { bs = s; best = p; } } return best;
+    const w = this.w; let best = null, bs = -1e9; for (let i = 0; i < 14; i++) { const c = 1 + Math.random() * (COLS - 2) | 0, r = 1 + Math.random() * (ROWS - 2) | 0; if (!w.walk(c, r)) continue; const p = cc(c, r), d = Math.hypot(p.x - P.x, p.z - P.z), want = this.rest > 0 ? 26 : 13 - this.level * 2.2; const s = -Math.abs(d - want) + Math.random() * 6 - (this.rest > 0 && d < 12 ? 30 : 0); if (s > bs && w.path(this.pos.x, this.pos.z, p.x, p.z)) { bs = s; best = p; } } return best;
   }
   update(dt, P, echo) {
     const w = this.w, dx = P.x - this.pos.x, dz = P.z - this.pos.z, d = Math.hypot(dx, dz), fast = (1 + this.level * .06) * this.k.speed; this.t -= dt; this.rest = Math.max(0, this.rest - dt); this.cool = Math.max(0, this.cool - dt); this.muffle = w.see(this.pos.x, this.pos.z, P.x, P.z, false) ? 0 : 750; this.d = d;
@@ -130,7 +130,7 @@ export class Monster {
       case 'pose': this.spd = 0; if (d < 6 && P.away) { this.turn(P.x, P.z, dt, 2.5); this.lookOn = 1; this.look.set(P.x, P.y, P.z); } if (d < 2.1 && !P.hidden && w.see(this.pos.x, this.pos.z, P.x, P.z)) { this.set('hunt'); this.lostT = 0; this.last.set(P.x, 0, P.z); this.events.burst?.(); } else if (this.t < 0) this.set('patrol', .2); break;
       case 'investigate': if (this.t > 0) { this.spd = 0; this.turn(this.last.x, this.last.z, dt, 3); break; } if (this.follow(dt, 1.75 * fast)) this.set('search', 5); break;
       case 'search': { this.spd = 0; this.yaw += Math.sin(performance.now() / 700) * dt * 1.3; if (this.t < 2.6 && !this.checked) { this.checked = true; const h = Math.random() < (this.k.nosy ? 1 : .7) && this.pickHide(P); if (h) { this.target = h; this.set('approach'); this.goto(h.out.x, h.out.z); break; } } if (this.t < 0) { this.checked = false; this.set('patrol', .4); } break; }
-      case 'approach': { const h = this.target; if (this.follow(dt, 1.3 * fast)) { if (this.stepTo(h.out.x, h.out.z, dt, 1)) { this.set('check', 5.2 + this.level * .7); this.hold = 0; } } break; }
+      case 'approach': { const h = this.target; if (this.follow(dt, 1.3 * fast)) { const cx = h.x + h.f[0] * this.k.peer, cz = h.z + h.f[1] * this.k.peer; if (this.stepTo(cx, cz, dt, 1)) { this.set('check', 5.2 + this.level * .7); this.hold = 0; } } break; }
       case 'check': { const h = this.target; this.spd = 0; this.turn(h.x, h.z, dt, 5); this.lookOn = 1; this.look.set(h.x, 1.5, h.z); const mine = P.hidden === h; if (mine) { this.look.y = P.y; if (this.t < 4.4 + this.level * .7) { if (P.motion > 1) this.hold += dt * Math.min(3, P.motion); else this.hold = Math.max(0, this.hold - dt * .25); } if (this.certain || this.hold > .55) { this.certain = false; this.events.catch?.(); return; } } if (this.t < 0) { this.checked = false; this.set('patrol', .1); this.rest = 16; } break; }
       case 'hunt': {
         this.lookOn = 1; if (P.hidden) { if (this.lostT < .7 && !this.certain) this.certain = true; this.lostT += dt; if (this.certain) { this.target = P.hidden; this.set('approach'); this.goto(P.hidden.out.x, P.hidden.out.z); this.events.found?.(); break; } } else if (seen) { this.lostT = 0; this.last.set(P.x, 0, P.z); } else { this.lostT += dt; if (this.lostT < .9) this.last.set(P.x, 0, P.z); }
@@ -141,6 +141,7 @@ export class Monster {
         if (this.lostT > 7) { this.checked = false; this.set('search', 6); } break;
       }
       case 'stun': this.spd = 0; this.jaw = .7; if (this.t < 0) { this.rest = 14; this.cool = 30; this.set('patrol'); const p = this.patrolPoint(P); if (p) this.goto(p.x, p.z); } break;
+      case 'glimpse': this.spd = 0; this.lookOn = 1; this.look.set(P.x, P.y, P.z); break;
       case 'mimic': this.spd = 0; this.turn(P.x, P.z, dt, 4); this.lookOn = 1; this.look.set(P.x, P.y, P.z); break;
       case 'stage': this.spd = 0; this.lookOn = P.away ? 1 : this.lookOn; if (P.away) this.look.set(P.x, P.y, P.z); break; // eyes follow you, but never while you watch
       default: this.spd = 0;
@@ -151,8 +152,9 @@ export class Monster {
   light(dt) {
     this.tick = (this.tick || 0) + dt; if (this.tick < .08) return; this.tick = 0; const m = this.mat, fl = U.uFl.value[11], sp = U.uFl.value[9];
     if (this.state === 'mimic' && sp > .05) { m.amb.setRGB(.012 * sp, .014 * sp, .015 * sp); m.key.setRGB(.95 * sp, 1.05 * sp, 1.1 * sp); m.keyD.set(-.3, .95, 0); m.rim.setRGB(.5 * sp, .55 * sp, .6 * sp); }
-    else if (this.pos.x > 25 && this.pos.z < 12 && fl > .02 && ['stage', 'mimic'].includes(this.state)) { m.amb.setRGB(.02 * fl, .007 * fl, .013 * fl); m.key.setRGB(.34 * fl, .19 * fl, .1 * fl); m.keyD.set(-.68, -.62, .1).normalize(); m.rim.setRGB(1.9 * fl, .5 * fl, 1.15 * fl); } // footlights from below, pink from behind
+    else if (this.pos.x > 38.6 && this.w.zoneAt(this.pos.x, this.pos.z) === 'S' && fl > .02 && ['stage', 'mimic'].includes(this.state)) { m.amb.setRGB(.02 * fl, .007 * fl, .013 * fl); m.key.setRGB(.34 * fl, .19 * fl, .1 * fl); m.keyD.set(-.68, -.62, .1).normalize(); m.rim.setRGB(1.9 * fl, .5 * fl, 1.15 * fl); } // footlights from below, pink from behind
     else { this.w.ambient(this.pos.x, 1.5, this.pos.z, m.amb, m.key, m.keyD); m.rim.copy(m.key).multiplyScalar(.25); }
+    if (this.state === 'check' && this.target) { m.key.setRGB(.3, .21, .13); m.keyD.set(-this.target.f[0], -.7, -this.target.f[1]).normalize(); } // your own light, coming back through the slats
     if (this.strings) { const k = Math.min(1, .2 + m.key.g + U.uLI.value * .3); this.strings.material.color.setRGB(.05 * k, .046 * k, .04 * k); }
   }
   pickHide(P) { let b = null, bd = 13; for (const h of this.w.hides) { const d = this.w.dist(this.last.x, this.last.z, h.out.x, h.out.z) - (P.hidden === h ? (4 + this.level * 1.2) * (this.k.nosy || 1) : 0); if (d < bd) { bd = d; b = h; } } return b; }

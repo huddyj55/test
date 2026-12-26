@@ -15,13 +15,15 @@ VR only works from an `https` page, so host the files first. With GitHub Pages:
 
 | | Rule |
 |---|---|
-| Colonel Brack (walrus) | Hunts by sound. Walk or crouch. |
+| Colonel Brack (walrus) | Blind. Hunts by sound. Walk or crouch. |
 | Tansy Crook (goat) | Only moves when you look away. |
 | Miss Flicker (moth) | Comes to light. Cover your lantern. |
 | Barrow (badger) | Follows your trail and checks wardrobes. |
 | The Understudy | Taught them everything. Copies you. |
 
 ## Controls
+
+Rest your eyes (or your hand, in VR) on something you can use and its control appears. On a keyboard, hold Tab to see your goal.
 
 | | Move | Look | Use / hide | Flash | Wind lantern | Cover lantern | Crouch |
 |---|---|---|---|---|---|---|---|
