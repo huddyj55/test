@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>The Understudy</title>
-<meta name="claude:search" content="The Understudy, a first-person survival horror game for VR headsets, desktop and phone. You sneak through an abandoned puppet works, solve crank, valve and bell puzzles, and hide in wardrobes from a porcelain-faced marionette that copies your movements. Dark, lantern-lit 3D stealth game with jumpscares; also a WebXR animatronic-style horror game.">
+<meta name="claude:search" content="The Understudy, a first-person survival horror game for VR headsets, desktop and phone. You sneak through an abandoned toy factory, solve crank, valve, bell and toy-building puzzles, and hide in wardrobes from four worn stage mascots (a walrus, a goat, a moth and a badger) and the marionette that taught them. Dark, magenta-lit 3D stealth game with jumpscares; also a WebXR animatronic horror game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Gloock&display=swap">
 <style>
@@ -37,25 +37,25 @@ label{display:flex;gap:10px;align-items:center;min-height:36px;font-size:17px}in
 #hint{position:absolute;left:0;right:0;top:calc(50% + 24px);text-align:center;font-weight:600;font-size:20px}
 #sub{position:absolute;left:50%;bottom:15%;transform:translateX(-50%);width:min(92vw,620px);text-align:center;font-size:24px;font-weight:600;opacity:0;transition:opacity .4s}#sub.on{opacity:1}
 #bar{position:absolute;left:18px;bottom:18px;width:150px;font-size:15px}#bar i{display:block;height:8px;background:rgba(238,228,200,.2);margin-top:4px}#charge{height:8px;background:var(--hot)}#charge.ready{background:#ffb45a}
-#pad{display:none}.touch #pad{display:grid;position:absolute;right:12px;bottom:14px;grid-template-columns:repeat(2,76px);gap:8px;pointer-events:auto}#pad button{min-height:64px;padding:4px;font-size:17px;background:rgba(122,24,18,.62);touch-action:none}
+#pad{display:none}.touch #pad{display:grid;position:absolute;right:12px;bottom:14px;grid-template-columns:repeat(3,72px);gap:8px;pointer-events:auto}#pad button{min-height:64px;padding:4px;font-size:17px;background:rgba(122,24,18,.62);touch-action:none}
 .touch #bar{bottom:auto;top:56px}#stick{display:none;position:absolute;width:104px;height:104px;margin:-52px;border:2px solid rgba(238,228,200,.35);border-radius:50%}#stick b{position:absolute;left:32px;top:32px;width:36px;height:36px;border-radius:50%;background:rgba(238,228,200,.45)}
 @media(max-width:640px) and (orientation:portrait){#menu{background:linear-gradient(0deg,rgba(3,6,6,.97) 40%,rgba(3,6,6,.55) 66%,transparent);justify-content:flex-end}#menu>div{margin-bottom:0;margin-top:34vh}#sub{bottom:32%;font-size:21px}}
-@media(max-height:500px){.touch #sub{width:min(48vw,480px);font-size:19px;bottom:8%}}
+@media(max-height:500px){.touch #sub{width:min(38vw,420px);left:43%;font-size:18px;bottom:7%}}
 @media(prefers-reduced-motion:reduce){#sub{transition:none}}
 </style>
 </head>
 <body>
 <div id="view"></div>
-<div id="load">Lighting the basement…</div>
+<div id="load">Waking the band…</div>
 <main id="menu" hidden><div>
   <h1>The Understudy</h1>
-  <p>Vesper Puppet Works, sub-basement. The lift will not move without three voice cylinders. Something down here learns by watching you.</p>
+  <p>Vesper Toy Works, basement. The lift needs four voices, and they belong to the band. Take one, and its owner comes to get it back.</p>
   <div class="go"><button id="vr" disabled>Checking for VR</button><button id="play" class="alt">Play on this screen</button></div>
   <p class="small" id="vrNote"></p>
   <p class="small">Sudden loud scares and flickering light. Wear headphones.</p>
   <details><summary>Controls</summary><dl>
-    <dt>VR</dt><dd>Left stick moves (click to run), right stick turns. Grip grabs and hides. Right trigger flashes. Hold left trigger and shake to wind. A crouches, B resets height.</dd>
-    <dt>Keyboard</dt><dd>WASD, Shift to run, C to crouch, E to use, R to wind, click or F to flash.</dd>
+    <dt>VR</dt><dd>Left stick moves (click to run), right stick turns. Grip grabs and hides. Right trigger flashes. Hold left trigger and shake to wind. X covers the light, A crouches, B resets height.</dd>
+    <dt>Keyboard</dt><dd>WASD, Shift to run, C to crouch, E to use, R to wind, Q to cover the light, click or F to flash.</dd>
     <dt>Phone</dt><dd>Left thumb moves, right thumb looks.</dd></dl></details>
   <details><summary>Comfort</summary>
     <label><input type="checkbox" id="o-vignette">Narrow the view while moving (VR)</label>
@@ -66,10 +66,10 @@ label{display:flex;gap:10px;align-items:center;min-height:36px;font-size:17px}in
 <div id="hud" hidden>
   <div id="top"><span id="arrow"></span><span id="goal"></span></div><div id="dot"></div><div id="hint"></div><div id="sub" role="status"></div>
   <div id="bar">Lantern<i><div id="charge"></div></i></div><div id="stick"><b></b></div>
-  <div id="pad"><button id="bUse">Use</button><button id="bFlash">Flash</button><button id="bWind">Wind</button><button id="bDuck">Crouch</button></div>
+  <div id="pad"><button id="bUse">Use</button><button id="bFlash">Flash</button><button id="bWind">Wind</button><button id="bDuck">Crouch</button><button id="bHood">Cover</button></div>
 </div>
 <div id="card" hidden><div><h2 id="cardT"></h2><p id="cardB"></p><button id="cardGo"></button></div></div>
-<div id="pause" hidden><div><h2>Paused</h2><p>It is still down there.</p><button id="resume">Keep going</button></div></div>
+<div id="pause" hidden><div><h2>Paused</h2><p>They are still down there.</p><button id="resume">Keep going</button></div></div>
 <script type="module" src="./main.js"></script>
 </body>
 </html>

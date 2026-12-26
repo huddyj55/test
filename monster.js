@@ -2,9 +2,9 @@
 // It hunts by sight and sound, and copies whatever your head and hands just did.
 import * as THREE from './vendor/three.module.min.js';
 import { Builder, T, dynMat, U } from './gfx.js';
-import { cc, CS, COLS } from './world.js';
+import { cc, CS, COLS, ROWS } from './world.js';
 
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
+export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 const _a = V(), _b = V(), _c = V(), _d = V(), _q = Q(), _q2 = Q(), DOWN = V(0, -1, 0);
 const L = { hip: 1.28, th: .62, sh: .64, ua: .66, fa: .68 };
 const N = { hips: 0, chest: 1, neck: 2, head: 3, jaw: 4, uaL: 5, faL: 6, haL: 7, uaR: 8, faR: 9, haR: 10, thL: 11, shL: 12, thR: 13, shR: 14, clA: 15, clB: 16, jawR: 17, lung: 18 };
@@ -17,7 +17,7 @@ export class Monster {
     this.build(scene); this.events = {};
   }
   build(scene) {
-    const b = new Builder(), rest = [], bones = RIG.map(([p, x, y, z], i) => { const o = new THREE.Bone(); o.position.set(x, y, z); if (p >= 0) { bonesRef[p].add(o); rest[i] = rest[p].clone().add(o.position); } else rest[i] = o.position.clone(); bonesRef[i] = o; return o; });
+    this.k = { sight: 13, hear: 1, speed: 1, step: 'knock', cry: 1 }; const bonesRef = [], b = new Builder(), rest = [], bones = RIG.map(([p, x, y, z], i) => { const o = new THREE.Bone(); o.position.set(x, y, z); if (p >= 0) { bonesRef[p].add(o); rest[i] = rest[p].clone().add(o.position); } else rest[i] = o.position.clone(); bonesRef[i] = o; return o; });
     const at = (n, x, y, z) => { b.bone = n; const r = rest[n]; return [r.x + x, r.y + y, r.z + z]; }, wood = [.25, .24, .26], bone = [.93, .89, .79], spindle = [.36, .4, .43], brass = [.62, .46, .24], cloth = [.115, .018, .024], dark = [.008, .006, .006];
     const cyl = (n, x, y, z, r0, r1, h, s, ...o) => b.cyl(...at(n, x, y, z), r0, r1, h, s, ...o), ball = (n, x, y, z, r, ...o) => b.ball(...at(n, x, y, z), r, ...o), box = (n, x, y, z, w, h, d, ...o) => b.box(...at(n, x, y, z), w, h, d, ...o);
     // pelvis and dress-form torso
@@ -94,16 +94,19 @@ export class Monster {
   }
   place(x, z, yaw = this.yaw) { this.pos.set(x, 0, z); this.yaw = yaw; this.path = null; this.sync(); this.poseClock = 1; }
   sync() { this.mesh.position.copy(this.pos); this.mesh.rotation.y = this.yaw; }
-  show(v) { this.mesh.visible = this.strings.visible = v; }
+  show(v) { this.shown = v; this.cull(false); }
+  cull(c) { this.culled = c; const v = this.shown !== false && !c; this.mesh.visible = v; if (this.strings) this.strings.visible = v; }
+  get inert() { return ['hang', 'stage', 'mimic', 'stun', 'catch', 'off'].includes(this.state); }
+  get roaming() { return !['hang', 'stage', 'mimic', 'catch', 'off'].includes(this.state); }
   head(out) { return out.setFromMatrixPosition(this.bones[N.head].matrixWorld); }
   /* ---------- thinking ---------- */
   set(s, t = 0) { if (this.state === s && s === 'hunt') return; if (s === 'patrol') this.certain = this.checked = false; const was = this.state; this.state = s; this.t = t; this.path = null; this.repath = 0; this.reach = 0; this.lookOn = 0; this.jaw = s === 'hunt' ? .45 : 0; this.events.state?.(s, was); }
   goto(x, z) { this.dest ||= V(); this.dest.set(x, 0, z); this.path = this.w.path(this.pos.x, this.pos.z, x, z); this.pi = 0; return !!this.path; }
   hear(x, z, rad) { // rad = walking distance in metres the noise carries
-    if (['hang', 'mimic', 'stun', 'catch', 'off', 'check'].includes(this.state)) return; const d = this.w.dist(this.pos.x, this.pos.z, x, z); if (d > rad) return; if (this.state === 'hunt') { if (this.lostT > .5) this.last.set(x, 0, z); return; }
-    if (this.state === 'pose' && d > 5) return; const e = 1.2 * Math.random(); this.set('investigate', 1.4 + e); this.goto(x + (Math.random() - .5) * 2, z + (Math.random() - .5) * 2); this.last.set(x, 0, z); this.sfx.play('creak0', this.pos, { hrtf: true, vol: .8 });
+    if (this.inert || this.state === 'check') return; rad *= this.k.hear; const d = this.w.dist(this.pos.x, this.pos.z, x, z); if (d > rad) return; if (this.state === 'hunt') { if (this.lostT > .5) this.last.set(x, 0, z); return; }
+    if (this.state === 'pose' && d > 5) return; const e = 1.2 * Math.random(); this.set('investigate', 1.4 + e); this.goto(x + (Math.random() - .5) * 2, z + (Math.random() - .5) * 2); this.last.set(x, 0, z); this.sfx.play(this.k.notice || 'creak0', this.pos, { hrtf: true, vol: .8, ref: 2.4 });
   }
-  sees(P) { if (P.hidden) return false; const dx = P.x - this.pos.x, dz = P.z - this.pos.z, d = Math.hypot(dx, dz), far = P.crouch ? 6.5 : P.light > .15 ? 13 : 9; if (d > far) return false; const f = (dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw)) / (d + .001); if (d > 1.5 && f < (this.state === 'hunt' ? -.2 : .35)) return false; return this.w.see(this.pos.x, this.pos.z, P.x, P.z, !P.crouch ? d > 3 : true); }
+  sees(P) { if (P.hidden) return false; const dx = P.x - this.pos.x, dz = P.z - this.pos.z, d = Math.hypot(dx, dz), full = this.k.light ? 3.6 + 13 * P.light : this.k.sight, far = P.crouch ? full * .5 : P.light > .15 ? full : full * .7; if (d > far) return false; const f = (dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw)) / (d + .001); if (d > 1.5 && f < (this.state === 'hunt' ? -.2 : .35)) return false; return this.w.see(this.pos.x, this.pos.z, P.x, P.z, !P.crouch ? d > 3 : true, P.crouch); }
   turn(x, z, dt, r = 6) { let a = Math.atan2(x - this.pos.x, z - this.pos.z) - this.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); this.yaw += a * Math.min(1, dt * r); return Math.abs(a); }
   follow(dt, v) { // returns true on arrival
     if (!this.path) { this.spd = 0; return true; } let tx, tz; if (this.pi < this.path.length) { const k = this.path[this.pi], p = cc(k % COLS, (k / COLS) | 0); tx = p.x; tz = p.z; } else { this.spd = 0; return true; }
@@ -111,26 +114,27 @@ export class Monster {
   }
   stepTo(tx, tz, dt, v) {
     const dx = tx - this.pos.x, dz = tz - this.pos.z, d = Math.hypot(dx, dz), a = this.turn(tx, tz, dt, 7); v *= a > 1 ? .35 : 1; this.spd += (v - this.spd) * Math.min(1, dt * 5); const s = Math.min(d, this.spd * dt); if (d > .001) { this.pos.x += dx / d * s; this.pos.z += dz / d * s; }
-    const p0 = this.phase; this.phase += s / (.36 + .13 * Math.min(1, this.spd / 2.6)) * 1.25; if (Math.floor(p0 / Math.PI) !== Math.floor(this.phase / Math.PI)) { const m = this.muffle; this.sfx.play('knock' + (Math.random() * 3 | 0), this.pos, { hrtf: true, vol: .55 + Math.min(1, this.spd / 3) * .7, rate: .85 + Math.random() * .2, muffle: m, ref: 1.8 }); if (Math.random() < .3) this.sfx.play('creak' + (Math.random() * 2 | 0), this.pos, { hrtf: true, vol: .32, rate: .8 + Math.random() * .5, muffle: m }); }
+    const p0 = this.phase; this.phase += s / (.36 + .13 * Math.min(1, this.spd / 2.6)) * 1.25; if (Math.floor(p0 / Math.PI) !== Math.floor(this.phase / Math.PI)) { const m = this.muffle; this.sfx.play(this.k.step + (Math.random() * (this.k.steps || 3) | 0), this.pos, { hrtf: true, vol: .55 + Math.min(1, this.spd / 3) * .7, rate: .85 + Math.random() * .2, muffle: m, ref: 1.8 }); if (Math.random() < .3) this.sfx.play(this.k.rattle || 'creak' + (Math.random() * 2 | 0), this.pos, { hrtf: true, vol: .32, rate: .8 + Math.random() * .5, muffle: m }); }
     return d < .28;
   }
   patrolPoint(P) { // stays loosely near the player; keeps away after a chase
-    const w = this.w; let best = null, bs = -1e9; for (let i = 0; i < 14; i++) { const c = 1 + Math.random() * 21 | 0, r = 1 + Math.random() * 15 | 0; if (!w.walk(c, r)) continue; const p = cc(c, r), d = Math.hypot(p.x - P.x, p.z - P.z), want = this.rest > 0 ? 26 : 13 - this.level * 2.2; const s = -Math.abs(d - want) + Math.random() * 6 - (this.rest > 0 && d < 12 ? 30 : 0); if (s > bs && w.path(this.pos.x, this.pos.z, p.x, p.z)) { bs = s; best = p; } } return best;
+    const w = this.w; let best = null, bs = -1e9; for (let i = 0; i < 14; i++) { const c = 1 + Math.random() * 21 | 0, r = 1 + Math.random() * (ROWS - 2) | 0; if (!w.walk(c, r)) continue; const p = cc(c, r), d = Math.hypot(p.x - P.x, p.z - P.z), want = this.rest > 0 ? 26 : 13 - this.level * 2.2; const s = -Math.abs(d - want) + Math.random() * 6 - (this.rest > 0 && d < 12 ? 30 : 0); if (s > bs && w.path(this.pos.x, this.pos.z, p.x, p.z)) { bs = s; best = p; } } return best;
   }
   update(dt, P, echo) {
-    const w = this.w, dx = P.x - this.pos.x, dz = P.z - this.pos.z, d = Math.hypot(dx, dz), fast = 1 + this.level * .07; this.t -= dt; this.rest = Math.max(0, this.rest - dt); this.cool = Math.max(0, this.cool - dt); this.muffle = w.see(this.pos.x, this.pos.z, P.x, P.z, false) ? 0 : 750; this.d = d;
-    const seen = !['hang', 'mimic', 'stun', 'catch', 'off', 'check', 'pose'].includes(this.state) && this.sees(P);
+    const w = this.w, dx = P.x - this.pos.x, dz = P.z - this.pos.z, d = Math.hypot(dx, dz), fast = (1 + this.level * .06) * this.k.speed; this.t -= dt; this.rest = Math.max(0, this.rest - dt); this.cool = Math.max(0, this.cool - dt); this.muffle = w.see(this.pos.x, this.pos.z, P.x, P.z, false) ? 0 : 750; this.d = d;
+    if (this.k.shy && this.roaming && this.state !== 'stun' && !P.hidden && P.watching(this)) { if (!this.froze) { this.froze = true; this.sfx.play('creak1', this.pos, { hrtf: true, vol: .5, rate: 1.4 }); } this.spd = 0; this.sync(); this.light(dt); this.fear = Math.max(0, 1 - d / 13); return; } this.froze = false; // caught moving: stands like a toy
+    const seen = !this.inert && !['check', 'pose'].includes(this.state) && this.sees(P);
     if (seen && this.state !== 'hunt') { this.seenT += dt * (d < 4 ? 4 : d < 8 ? 1.9 : 1); this.lookOn = 1; this.look.set(P.x, P.y, P.z); this.spd *= .8; if (this.seenT > .75) { this.seenT = 0; this.set('hunt'); this.last.set(P.x, 0, P.z); this.lostT = 0; } } else if (!seen) this.seenT = Math.max(0, this.seenT - dt);
     switch (this.state) {
-      case 'patrol': if (this.t > 0) { this.spd = 0; break; } if (!this.path) { const p = this.patrolPoint(P); if (p) this.goto(p.x, p.z); else this.t = .5; } if (this.path && this.follow(dt, .95 * fast)) { this.path = null; this.t = .8 + Math.random() * 2.4; const z = w.zoneAt(this.pos.x, this.pos.z); if (this.level > 0 && this.cool <= 0 && z === 'C' && d > 4 && Math.random() < .7 && !w.see(this.pos.x, this.pos.z, P.x, P.z)) { this.cool = 70; this.set('pose', 26); } } break;
+      case 'patrol': if (this.t > 0) { this.spd = 0; break; } if (!this.path) { const p = (this.k.trail && this.rest <= 0 && Math.random() < .6 && P.trail) || (this.k.light && P.light > .5 && this.rest <= 0 && Math.random() < .5 && w.dist(this.pos.x, this.pos.z, P.x, P.z) < 24 && P) || this.patrolPoint(P); if (p) this.goto(p.x, p.z); else this.t = .5; } if (this.path && this.follow(dt, .95 * fast)) { this.path = null; this.t = .8 + Math.random() * 2.4; const z = w.zoneAt(this.pos.x, this.pos.z); if (this.level > 0 && this.cool <= 0 && z === 'C' && d > 4 && Math.random() < .7 && !w.see(this.pos.x, this.pos.z, P.x, P.z)) { this.cool = 70; this.set('pose', 26); } } break;
       case 'pose': this.spd = 0; if (d < 6 && P.away) { this.turn(P.x, P.z, dt, 2.5); this.lookOn = 1; this.look.set(P.x, P.y, P.z); } if (d < 2.1 && !P.hidden && w.see(this.pos.x, this.pos.z, P.x, P.z)) { this.set('hunt'); this.lostT = 0; this.last.set(P.x, 0, P.z); this.events.burst?.(); } else if (this.t < 0) this.set('patrol', .2); break;
       case 'investigate': if (this.t > 0) { this.spd = 0; this.turn(this.last.x, this.last.z, dt, 3); break; } if (this.follow(dt, 1.75 * fast)) this.set('search', 5); break;
-      case 'search': { this.spd = 0; this.yaw += Math.sin(performance.now() / 700) * dt * 1.3; if (this.t < 2.6 && !this.checked) { this.checked = true; const h = this.pickHide(P); if (h) { this.target = h; this.set('approach'); this.goto(h.out.x, h.out.z); break; } } if (this.t < 0) { this.checked = false; this.set('patrol', .4); } break; }
+      case 'search': { this.spd = 0; this.yaw += Math.sin(performance.now() / 700) * dt * 1.3; if (this.t < 2.6 && !this.checked) { this.checked = true; const h = Math.random() < (this.k.nosy ? 1 : .7) && this.pickHide(P); if (h) { this.target = h; this.set('approach'); this.goto(h.out.x, h.out.z); break; } } if (this.t < 0) { this.checked = false; this.set('patrol', .4); } break; }
       case 'approach': { const h = this.target; if (this.follow(dt, 1.3 * fast)) { if (this.stepTo(h.out.x, h.out.z, dt, 1)) { this.set('check', 5.2 + this.level * .7); this.hold = 0; } } break; }
       case 'check': { const h = this.target; this.spd = 0; this.turn(h.x, h.z, dt, 5); this.lookOn = 1; this.look.set(h.x, 1.5, h.z); const mine = P.hidden === h; if (mine) { this.look.y = P.y; if (this.t < 4.4 + this.level * .7) { if (P.motion > 1) this.hold += dt * Math.min(3, P.motion); else this.hold = Math.max(0, this.hold - dt * .25); } if (this.certain || this.hold > .55) { this.certain = false; this.events.catch?.(); return; } } if (this.t < 0) { this.checked = false; this.set('patrol', .1); this.rest = 16; } break; }
       case 'hunt': {
         this.lookOn = 1; if (P.hidden) { if (this.lostT < .7 && !this.certain) this.certain = true; this.lostT += dt; if (this.certain) { this.target = P.hidden; this.set('approach'); this.goto(P.hidden.out.x, P.hidden.out.z); this.events.found?.(); break; } } else if (seen) { this.lostT = 0; this.last.set(P.x, 0, P.z); } else { this.lostT += dt; if (this.lostT < .9) this.last.set(P.x, 0, P.z); }
-        this.look.set(P.x, P.y, P.z); this.reach += ((d < 2.6 ? 1 : .25) - this.reach) * Math.min(1, dt * 4); this.jaw += ((d < 3 ? 1 : .45) - this.jaw) * Math.min(1, dt * 5); const v = (2.55 + this.level * .16) * (P.hidden ? .8 : 1);
+        this.look.set(P.x, P.y, P.z); this.reach += ((d < 2.6 ? 1 : .25) - this.reach) * Math.min(1, dt * 4); this.jaw += ((d < 3 ? 1 : .45) - this.jaw) * Math.min(1, dt * 5); const v = (2.5 + this.level * .12) * this.k.speed * (P.hidden ? .8 : 1);
         if (!P.hidden && d < .95) { this.events.catch?.(); return; }
         if (seen && d < 3.2 && w.see(this.pos.x, this.pos.z, P.x, P.z)) { this.stepTo(P.x, P.z, dt, v); w.collide(this.pos, .24); this.path = null; this.repath = 0; }
         else { this.repath -= dt; if (this.repath <= 0 || !this.path) { this.repath = .35; this.goto(this.last.x, this.last.z); } if (this.follow(dt, v) && this.lostT > .6) { this.checked = false; this.set('search', 6); } }
@@ -138,11 +142,13 @@ export class Monster {
       }
       case 'stun': this.spd = 0; this.jaw = .7; if (this.t < 0) { this.rest = 14; this.cool = 30; this.set('patrol'); const p = this.patrolPoint(P); if (p) this.goto(p.x, p.z); } break;
       case 'mimic': this.spd = 0; this.turn(P.x, P.z, dt, 4); this.lookOn = 1; this.look.set(P.x, P.y, P.z); break;
+      case 'stage': this.spd = 0; this.lookOn = P.away ? 1 : this.lookOn; if (P.away) this.look.set(P.x, P.y, P.z); break; // eyes follow you, but never while you watch
       default: this.spd = 0;
     }
-    this.sync(); this.pose(dt, echo); this.tick = (this.tick || 0) + dt; if (this.tick > .1) { this.tick = 0; w.ambient(this.pos.x, 1.4, this.pos.z, this.mat.amb); const k = Math.min(1, .25 + this.mat.amb.g * 4 + U.uLI.value * .5); this.strings.material.color.setRGB(.05 * k, .046 * k, .04 * k); }
-    const near = this.state === 'hang' || this.state === 'off' ? 0 : Math.max(0, 1 - d / 13); this.fear = Math.max(near, this.state === 'hunt' ? 1 : 0);
+    this.sync(); if (!this.culled) { this.pose(dt, echo); this.light(dt); }
+    const near = this.state === 'hang' || this.state === 'off' || this.state === 'stage' ? 0 : Math.max(0, 1 - d / 13); this.fear = Math.max(near, this.state === 'hunt' ? 1 : 0);
   }
-  pickHide(P) { let b = null, bd = 13; for (const h of this.w.hides) { const d = this.w.dist(this.last.x, this.last.z, h.out.x, h.out.z) - (P.hidden === h ? 4 + this.level * 1.5 : 0); if (d < bd) { bd = d; b = h; } } return b; }
+  light(dt) { this.tick = (this.tick || 0) + dt; if (this.tick < .1) return; this.tick = 0; const a = this.mat.amb; this.w.ambient(this.pos.x, 1.4, this.pos.z, a); this.mat.rim.copy(a).multiplyScalar(this.state === 'stage' ? 2.4 : 1.6); if (this.who !== undefined) a.multiplyScalar(this.state === 'stage' ? .3 : .75); if (this.strings) { const k = Math.min(1, .25 + a.g * 4 + U.uLI.value * .5); this.strings.material.color.setRGB(.05 * k, .046 * k, .04 * k); } }
+  pickHide(P) { let b = null, bd = 13; for (const h of this.w.hides) { const d = this.w.dist(this.last.x, this.last.z, h.out.x, h.out.z) - (P.hidden === h ? (4 + this.level * 1.2) * (this.k.nosy || 1) : 0); if (d < bd) { bd = d; b = h; } } return b; }
 }
-const bonesRef = [];
+

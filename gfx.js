@@ -26,7 +26,7 @@ function cracks(u, v, n, s) { // distance to the edge of a tileable voronoi cell
 }
 
 /* ---------- texture array: one texture bind for the whole game ---------- */
-export const T = { plaster: 0, planks: 1, concrete: 2, tile: 3, metal: 4, cloth: 5, porcelain: 6, brick: 7, paper: 8, plain: 9, rust: 10, lathe: 11, linen: 12 };
+export const T = { plaster: 0, planks: 1, concrete: 2, tile: 3, metal: 4, cloth: 5, porcelain: 6, brick: 7, paper: 8, plain: 9, rust: 10, lathe: 11, linen: 12, hide: 13 };
 const paint = [
   (u, v) => { const n = fbm(u, v, 4, 4, 1), f = fbm(u, v, 32, 32, 5, 2), st = fbm(u, v, 6, 2, 8); const c = fbm(u, v, 3, 3, 14) > .64 && cracks(u, v, 8, 3) < .03 ? .55 : 1; const k = (.6 + .32 * n + .12 * f) * c * (1 - .45 * smooth(clamp01((st - .5) * 6))); return [k, k * .98, k * .92, .5 * f + .5 * c]; },
   (u, v) => { const p = Math.floor(u * 6), e = u * 6 - p, g = Math.min(e, 1 - e) < .035 || Math.abs(((v + hash(p, 0, 4)) % 1) - .5) < .004 ? .25 : 1; const n = fbm(u, v, 48, 3, 11 + p, 3), k = (.42 + .45 * n) * (0.8 + .3 * hash(p, 1, 2)) * g; return [k, k * .76, k * .54, g * .7 + .3 * n]; },
@@ -40,7 +40,8 @@ const paint = [
   (u, v) => { const k = .82 + .18 * fbm(u, v, 24, 24, 91, 3); return [k, k, k, k]; },
   (u, v) => { const n = fbm(u, v, 6, 6, 101), f = fbm(u, v, 40, 40, 105, 2), k = .3 + .5 * n * f * 2; return [k, k * .55, k * .33, f]; },
   (u, v) => { const n = fbm(u, v, 3, 60, 111, 3), k = .4 + .5 * n; return [k, k * .7, k * .46, n]; },
-  (u, v) => { const w = .5 + .25 * Math.sin(u * 402) + .25 * Math.sin(v * 402), n = fbm(u, v, 5, 5, 121), k = (.55 + .25 * w) * (.6 + .5 * n); return [k, k * .92, k * .76, w]; }
+  (u, v) => { const w = .5 + .25 * Math.sin(u * 402) + .25 * Math.sin(v * 402), n = fbm(u, v, 5, 5, 121), k = (.55 + .25 * w) * (.6 + .5 * n); return [k, k * .92, k * .76, w]; },
+  (u, v) => { const n = fbm(u, v, 4, 4, 131), f = fbm(u, v, 48, 48, 135, 2), c = Math.min(1, cracks(u, v, 13, 137) * 4), w = 1 - Math.abs(2 * fbm(u, v, 7, 11, 139, 3) - 1), d = smooth(clamp01((n - .52) * 6)); const k = (.72 + .28 * f) * (.88 + .12 * c) * (1 - .42 * d) * (1.05 - .2 * w * w); return [k, k * (1 - .06 * d), k * (1 - .1 * d), .45 * f + .3 * c + .35 * (1 - w * w)]; } // worn rubber and flock
 ];
 export function makeTextureArray() {
   const S = 256, L = paint.length, d = new Uint8Array(S * S * 4 * L); let o = 0;
@@ -59,7 +60,7 @@ export function makeTextureArray() {
 export const U = {
   uTex: { value: null }, uAtlas: { value: null },
   uLP: { value: new THREE.Vector3() }, uLD: { value: new THREE.Vector3(0, 0, -1) }, uLC: { value: new THREE.Color(1, .86, .66) }, uLI: { value: 1 },
-  uCone: { value: new THREE.Vector2(.8, .95) }, uFl: { value: new Array(12).fill(1) }, uFog: { value: .085 }, uFogC: { value: new THREE.Color(.004, .007, .007) },
+  uCone: { value: new THREE.Vector2(.8, .95) }, uFl: { value: new Array(14).fill(1) }, uFog: { value: .085 }, uFogC: { value: new THREE.Color(.004, .007, .007) },
   uShadow: { value: null }, uSM: { value: new THREE.Matrix4() }, uShOn: { value: 0 }, uBump: { value: 1 }, uTime: { value: 0 }, uFlash: { value: 0 }, uExpo: { value: 1.7 }
 };
 const VERT = /* glsl */`
@@ -75,10 +76,16 @@ attribute vec4 iAmb;
 #ifdef DYN
 uniform vec3 uAmb;
 #endif
-uniform float uFl[12];
+#ifdef TRI
+varying vec3 vR; varying vec3 vRn;
+#endif
+uniform float uFl[14];
 varying vec3 vW; varying vec3 vN; varying vec2 vUv; varying vec3 vT; varying vec3 vB; varying vec3 vE; varying float vG; flat varying float vL;
 void main(){
   vec3 objectNormal = normal; vec3 transformed = position;
+  #ifdef TRI
+  vR = position*2.3; vRn = normal;
+  #endif
   #ifdef USE_SKINNING
   #include <skinbase_vertex>
   #include <skinnormal_vertex>
@@ -107,9 +114,18 @@ precision highp sampler2DArray; precision highp sampler2DShadow;
 uniform sampler2DArray uTex; uniform sampler2D uAtlas; uniform sampler2DShadow uShadow; uniform mat4 uSM; uniform float uShOn,uBump,uLI,uFog,uFlash,uExpo;
 uniform vec3 uLP,uLD,uLC,uFogC; uniform vec2 uCone;
 varying vec3 vW; varying vec3 vN; varying vec2 vUv; varying vec3 vT; varying vec3 vB; varying vec3 vE; varying float vG; flat varying float vL;
+#ifdef TRI
+varying vec3 vR; varying vec3 vRn;
+#endif
+#ifdef DYN
+uniform vec3 uRim;
+#endif
 void main(){
   #ifdef ATLAS
   vec4 t = texture2D(uAtlas,vUv); if(t.a<.4) discard; t.a=.5;
+  #elif defined(TRI)
+  vec3 bw = abs(vRn); bw*=bw; bw*=bw; bw/=bw.x+bw.y+bw.z;
+  vec4 t = texture(uTex,vec3(vR.zy,vL))*bw.x + texture(uTex,vec3(vR.xz,vL))*bw.y + texture(uTex,vec3(vR.xy,vL))*bw.z;
   #else
   vec4 t = texture(uTex,vec3(vUv,vL));
   #endif
@@ -120,6 +136,10 @@ void main(){
   if(uBump>.5 && vd<7.){
     vec3 px=dFdx(vW),py=dFdy(vW); vec3 r1=cross(py,N),r2=cross(N,px); float det=dot(px,r1);
     vec3 g=sign(det)*(dFdx(t.a)*r1+dFdy(t.a)*r2)*.02*(1.-vd/7.);
+    
+    #ifdef TRI
+    g*=.3;
+    #endif
     N=normalize(abs(det)*N-g+1e-9*N);
   }
   #endif
@@ -132,7 +152,15 @@ void main(){
   float spill = uLI*.05*max(0.,1.-d*.45)*(.5+.5*nl);
   float sp = pow(max(dot(N,normalize(L+V)),0.),36.)*vG;
   vec3 A = t.rgb*vT;
-  vec3 col = A*(vB + uLC*(att*cone*nl*sh+spill) + uFlash*nl*.8/(1.+.05*d*d)) + uLC*sp*att*cone*sh + vE;
+  vec3 col = A*(vB + uLC*(att*cone*nl*sh+spill) + uFlash*nl*.8/(1.+.05*d*d)) + uLC*sp*att*cone*sh;
+  #ifdef ATLAS
+  col += vE*t.rgb;
+  #else
+  col += vE;
+  #endif
+  #ifdef DYN
+  float rm = 1.-max(dot(N,V),0.); col += uRim*rm*rm*rm*(.55+.45*N.y)*(.25+A);
+  #endif
   col = mix(uFogC, col, exp(-uFog*uFog*vd*vd));
   col = 1.-exp(-col*uExpo);
   gl_FragColor = vec4(col,1.);
@@ -141,15 +169,15 @@ void main(){
 export function mkMat(defs = {}, extra = {}, opts = {}) {
   return new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines: defs, uniforms: { ...U, ...extra }, ...opts });
 }
-export const dynMat = (opts) => { const amb = { value: new THREE.Color(.02, .02, .02) }; const m = mkMat({ DYN: 1 }, { uAmb: amb }, opts); m.amb = amb.value; return m; };
+export const dynMat = (opts) => { const amb = { value: new THREE.Color(.02, .02, .02) }, rim = { value: new THREE.Color(0, 0, 0) }, { tri, ...o } = opts || {}; const m = mkMat(tri ? { DYN: 1, TRI: 1 } : { DYN: 1 }, { uAmb: amb, uRim: rim }, o); m.amb = amb.value; m.rim = rim.value; return m; };
 
 /* ---------- geometry builder ---------- */
 const _v = new THREE.Vector3(), _n = new THREE.Vector3(), _m3 = new THREE.Matrix3();
 export class Builder {
-  constructor() { this.p = []; this.n = []; this.u = []; this.t = []; this.m = []; this.g = []; this.b = []; this.i = []; this.bone = 0; this.grp = 0; this.offset = null; }
+  constructor() { this.p = []; this.n = []; this.u = []; this.t = []; this.m = []; this.g = []; this.b = []; this.b2 = []; this.w1 = []; this.i = []; this.bone = 0; this.bone2 = 0; this.w = 1; this.grp = 0; this.offset = null; }
   get count() { return this.p.length / 3; }
   vert(x, y, z, nx, ny, nz, u, v, tint, layer, gloss) {
-    this.p.push(x, y, z); this.n.push(nx, ny, nz); this.u.push(u, v); this.t.push(tint[0], tint[1], tint[2]); this.m.push(layer, gloss); this.g.push(this.grp); this.b.push(this.bone);
+    this.p.push(x, y, z); this.n.push(nx, ny, nz); this.u.push(u, v); this.t.push(tint[0], tint[1], tint[2]); this.m.push(layer, gloss); this.g.push(this.grp); this.b.push(this.bone); this.b2.push(this.bone2); this.w1.push(this.w);
   }
   // flat patch o + u*[0..1] + v*[0..1]; normal = u x v
   grid(o, u, v, nu, nv, layer, tint, gloss = 0, { uv = null, shade = null, scale = .5 } = {}) {
@@ -175,6 +203,7 @@ export class Builder {
       }
     }
   }
+  merge(o, m) { const b = this.count, v = new THREE.Vector3(), n = new THREE.Vector3(), k = new THREE.Matrix3().getNormalMatrix(m); for (let i = 0; i < o.count; i++) { v.fromArray(o.p, i * 3).applyMatrix4(m); n.fromArray(o.n, i * 3).applyMatrix3(k).normalize(); this.vert(v.x, v.y, v.z, n.x, n.y, n.z, o.u[i * 2], o.u[i * 2 + 1], o.t.slice(i * 3, i * 3 + 3), o.m[i * 2], o.m[i * 2 + 1]); } for (const i of o.i) this.i.push(b + i); }
   static M(x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) { return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(sx, sy, sz)); }
   box(x, y, z, w, h, d, layer, tint, gloss = 0, r = [0, 0, 0], o) { this.geo(new THREE.BoxGeometry(w, h, d), Builder.M(x, y, z, ...r), layer, tint, gloss, o); }
   cyl(x, y, z, r0, r1, h, seg, layer, tint, gloss = 0, r = [0, 0, 0], o) { this.geo(new THREE.CylinderGeometry(r1, r0, h, seg, 1), Builder.M(x, y, z, ...r), layer, tint, gloss, o); }
@@ -184,7 +213,7 @@ export class Builder {
     const g = new THREE.BufferGeometry(), F = (a, n) => new THREE.BufferAttribute(new Float32Array(a), n);
     g.setAttribute('position', F(this.p, 3)); g.setAttribute('normal', F(this.n, 3)); g.setAttribute('uv', F(this.u, 2)); g.setAttribute('tint', F(this.t, 3)); g.setAttribute('mat', F(this.m, 2));
     if (bake) g.setAttribute('bake', new THREE.BufferAttribute(bake, 4));
-    if (skin) { const c = this.count, si = new Uint16Array(c * 4), sw = new Float32Array(c * 4); for (let i = 0; i < c; i++) { si[i * 4] = this.b[i]; sw[i * 4] = 1; } g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); }
+    if (skin) { const c = this.count, si = new Uint16Array(c * 4), sw = new Float32Array(c * 4); for (let i = 0; i < c; i++) { si[i * 4] = this.b[i]; si[i * 4 + 1] = this.b2[i]; sw[i * 4] = this.w1[i]; sw[i * 4 + 1] = 1 - this.w1[i]; } g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); }
     g.setIndex(this.count > 65535 ? new THREE.BufferAttribute(new Uint32Array(this.i), 1) : new THREE.BufferAttribute(new Uint16Array(this.i), 1)); g.computeBoundingSphere(); return g;
   }
 }
